@@ -19,7 +19,7 @@ Monitor your hardware in real time, explore system statistics, and keep an eye o
 </p>
 
 <p align="center">
-  <<img width="1920" height="1080" alt="layers" src="https://github.com/user-attachments/assets/a2b4003e-c897-4fa9-89f4-d7b9e35304d7" />
+<img width="1079" height="654" alt="image" src="https://github.com/user-attachments/assets/a6c6a3cd-c5e2-4570-b6b5-c193177921ab" />
   <br />
   <em>Customize Volt however you desire :D </em>
 </p>
