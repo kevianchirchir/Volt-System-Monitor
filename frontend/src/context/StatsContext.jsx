@@ -1,27 +1,33 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { HISTORY } from "../lib.js";
+import { HISTORY_KEYS, LIVE_KEYS, warnOnce } from "../metrics.js";
 
-const ZERO = { cpu: 0, mem: 0, disk: 0, gpu: 0, down: 0, up: 0 };
+const POLL_MS = 1000; // how often to ask Python for stats
+const EASE = 5;       // display smoothing: higher = snappier, lower = smoother
+
+// Everything below is derived from METRICS (src/metrics.js): no per-metric code lives here.
 const blank = () => Array(HISTORY).fill(0);
-// Each chart's history is an array of series: net has two (down, up), the rest one.
-const initialHist = () => ({ cpu: [blank()], mem: [blank()], gpu: [blank()], net: [blank(), blank()] });
+const zeros = () => Object.fromEntries(LIVE_KEYS.map((k) => [k, 0]));
+const initialHist = () => Object.fromEntries(HISTORY_KEYS.map((k) => [k, blank()]));
 const push = (series, v) => [...series.slice(1), v];
+const IDLE = { ok: null, polls: 0, errors: 0, latency: 0, lastAt: null };
 
 const StatsContext = createContext(null);
 export const useStats = () => useContext(StatsContext);
 
 export function StatsProvider({ enabled, children }) {
-  // Raw target + eased display values live in refs and are written straight to the DOM
-  // by subscribers every frame, so the 60fps animation never re-renders React.
-  const target = useRef({ ...ZERO });
-  const disp = useRef({ ...ZERO });
+  const target = useRef(zeros()); // latest value from Python
+  const disp = useRef(zeros());   // smoothed value actually drawn
   const subs = useRef(new Set());
+  const seen = useRef(new Set()); // info keys pages have asked for (used by the Debug page)
 
-  const [hist, setHist] = useState(initialHist);
-  const [info, setInfo] = useState({});
+  const [hist, setHist] = useState(initialHist); // { cpu: [45 numbers], ... }
+  const [info, setInfo] = useState({});          // flat "group.Label" -> text
   const [ifaces, setIfaces] = useState([]);
-  const [peak, setPeak] = useState({ down: 0, up: 0 });
+  const [peak, setPeak] = useState({});          // { cpu: 87, down: 1.2e6, ... }
+  const [raw, setRaw] = useState(null);          // last payload exactly as received
+  const [status, setStatus] = useState(IDLE);    // connection health
   const [ready, setReady] = useState(false);
 
   // Smoothing loop
@@ -30,49 +36,74 @@ export function StatsProvider({ enabled, children }) {
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
-      const ease = 1 - Math.exp(-5 * dt);
+      const ease = 1 - Math.exp(-EASE * dt);
       for (const k in disp.current) disp.current[k] += (target.current[k] - disp.current[k]) * ease;
-      subs.current.forEach((s) => s.fn(disp.current[s.key]));
+      subs.current.forEach((s) => s.fn(disp.current[s.key] ?? 0));
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Polling loop (1s)
+  // Polling loop
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false, timer;
+
+    // Turn one stats payload into state.
+    const ingest = (s) => {
+      const vals = {};
+      for (const k of LIVE_KEYS) {
+        // A missing or non-numeric field keeps its last value instead of becoming NaN.
+        const n = Number(s[k]);
+        if (Number.isFinite(n)) target.current[k] = n;
+        else warnOnce(`stats payload has no number for "${k}"`);
+        vals[k] = target.current[k];
+      }
+      setPeak((p) => Object.fromEntries(LIVE_KEYS.map((k) => [k, Math.max(p[k] ?? 0, vals[k])])));
+      setHist((h) => Object.fromEntries(HISTORY_KEYS.map((k) => [k, push(h[k], vals[k])])));
+      setInfo((i) => ({ ...i, ...s.netstats }));
+      setIfaces(s.ifaces || []);
+      setRaw(s);
+      setReady(true);
+    };
+
     const poll = async () => {
+      const t0 = performance.now();
       const s = await api("stats").catch(() => null);
       if (cancelled) return;
-      if (s) {
-        for (const k in target.current) target.current[k] = s[k];
-        setPeak((p) => ({ down: Math.max(p.down, s.down), up: Math.max(p.up, s.up) }));
-        setHist((h) => ({
-          cpu: [push(h.cpu[0], s.cpu)],
-          mem: [push(h.mem[0], s.mem)],
-          gpu: [push(h.gpu[0], s.gpu)],
-          net: [push(h.net[0], s.down), push(h.net[1], s.up)],
-        }));
-        setInfo((i) => ({ ...i, ...s.netstats }));
-        setIfaces(s.ifaces || []);
-        setReady(true);
-      }
-      timer = setTimeout(poll, 1000);
+      if (s) ingest(s);
+      setStatus((p) => ({
+        ok: !!s,
+        polls: p.polls + 1,
+        errors: p.errors + (s ? 0 : 1),
+        latency: performance.now() - t0,
+        lastAt: Date.now(),
+      }));
+      timer = setTimeout(poll, POLL_MS);
     };
     poll();
     return () => { cancelled = true; clearTimeout(timer); };
   }, [enabled]);
 
   const subscribe = useCallback((key, fn) => {
+    if (!(key in disp.current)) warnOnce(`"${key}" is not defined in METRICS (src/metrics.js)`);
     const sub = { key, fn };
     subs.current.add(sub);
-    fn(disp.current[key]); // paint immediately so remounted pages don't flash zero
+    fn(disp.current[key] ?? 0); // paint immediately so remounted pages don't flash zero
     return () => { subs.current.delete(sub); };
   }, []);
 
-  const value = useMemo(() => ({ hist, info, ifaces, peak, ready, subscribe }), [hist, info, ifaces, peak, ready, subscribe]);
+  // Read one text value from netstats. Records the lookup so the Debug page can report gaps.
+  const get = useCallback((key, fallback = "-") => {
+    seen.current.add(key);
+    return info[key] ?? fallback;
+  }, [info]);
+
+  const value = useMemo(
+    () => ({ hist, info, get, seen, ifaces, peak, raw, status, ready, subscribe }),
+    [hist, info, get, ifaces, peak, raw, status, ready, subscribe]
+  );
   return <StatsContext.Provider value={value}>{children}</StatsContext.Provider>;
 }
 

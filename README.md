@@ -30,7 +30,7 @@ Features
 
   CPU Monitoring — Track processor utilization in real time.
   
-  GPU Monitoring — Keep tabs on graphics performance and temperature.
+  GPU Monitoring — Detect graphics adapters and report available GPU performance and temperature data.
   
   Memory Monitoring — Monitor RAM usage and availability.
   

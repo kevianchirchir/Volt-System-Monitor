@@ -7,7 +7,13 @@ export function mockApi(method) {
   if (method !== "stats") return null;
   t += 1;
   return {
-    cpu: wave(35, 25, 0.4), mem: wave(58, 3, 0.1), disk: 62, gpu: wave(20, 15, 0.3),
+    cpu_usage: wave(35, 25, 0.4),
+    cpu_frequency: 3600,
+    cpu_cores: 8,
+    cpu_logical_core: 16,
+    memory_usage: wave(58, 3, 0.1),
+    disk_usage: 62,
+    gpu_usage: wave(20, 15, 0.3),
     down: Math.random() * 2.5e6 * (1 + Math.sin(t * 0.3)), up: Math.random() * 3e5,
     ifaces: [["Ethernet", "192.168.1.20"], ["Wi-Fi", "192.168.1.34"]],
     netstats: {

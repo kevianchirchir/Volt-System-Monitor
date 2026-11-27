@@ -3,7 +3,8 @@ export const DEFAULT = "#FFFFFF";
 export const MINB = 0.35;
 export const PRESETS = ["#FFFFFF", "#5CE1FF", "#FF4FD8", "#7CFF6B", "#FFC247", "#A78BFA", "#FF5C5C"];
 
-export const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
+export const clamp = (v, min = 0, max = 1) =>
+  Math.max(min, Math.min(max, Number.isFinite(v) ? v : min));
 
 export const speed = (b) => {
   if (b >= 1048576) return (b / 1048576).toFixed(2) + " MB/s";

@@ -106,3 +106,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 @keyframes breathe{50%{text-shadow:0 0 6px var(--glow)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #root{height:100%}
+
+/* debug page */
+.dbg{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding-right:6px}
+.dbg>*{flex:none}
+.dbg::-webkit-scrollbar{width:6px}
+.dbg::-webkit-scrollbar-thumb{background:var(--track);border-radius:3px}
+.dbg .rows em{text-align:right;max-width:65%;overflow-wrap:anywhere}
+.rows em.warn{color:#FFC247;text-shadow:none}
+.rows span.dim{color:var(--dim)}
+.dbg pre{font:11px ui-monospace,Consolas,monospace;color:var(--muted);white-space:pre-wrap;user-select:text;margin-top:8px}

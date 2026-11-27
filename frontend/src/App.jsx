@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import { StatsProvider } from "./context/StatsContext.jsx";
 import { useAccent } from "./useAccent.js";
-import { Graphics, Memory, Network, Overview, Processor, Settings } from "./pages.jsx";
+import { Graphics, Memory, Network, Overview, Processor } from "./pages.jsx";
+import Debug from "./Debug.jsx";
+import { Settings } from "./Settings.jsx";
 
-const PAGES = { Overview, Processor, Memory, Graphics, Network, Settings };
+const PAGES = { Overview, Processor, Memory, Graphics, Network, Debug, Settings };
 
 function Splash({ out }) {
   return (

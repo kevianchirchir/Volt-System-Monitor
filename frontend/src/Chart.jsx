@@ -1,18 +1,21 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useStats } from "./context/StatsContext.jsx";
-import { HISTORY, bezier, clamp, pct, speed } from "./lib.js";
+import { HISTORY, bezier, clamp } from "./lib.js";
+import { metric, warnOnce } from "./metrics.js";
 
-const KINDS = {
-  net: { max: 0, fmt: speed }, // max 0 = auto-scale
-  cpu: { max: 100, fmt: pct },
-  mem: { max: 100, fmt: pct },
-  gpu: { max: 100, fmt: pct },
-};
+const EMPTY = Array(HISTORY).fill(0);
 
-export default function Chart({ kind }) {
+// <Chart of="cpu_usage" />  or  <Chart of={["down", "up"]} />
+// Scale and number format come from the first metric; each metric needs `history: true`.
+export default function Chart({ of }) {
+  const keys = [].concat(of);
   const { hist } = useStats();
-  const { max, fmt } = KINDS[kind];
-  const data = hist[kind];
+  const { max, floor = 1, fmt } = metric(keys[0]);
+  const data = keys.map((k) => {
+    if (!hist[k]) warnOnce(`<Chart of="${k}"> needs "history: true" on ${k} in METRICS`);
+    return hist[k] ?? EMPTY;
+  });
+  const lead = hist[keys[0]]; // changes identity once per reading
 
   const box = useRef(null), series = useRef(null), prev = useRef(null), spacing = useRef(0);
   const [{ w, h }, setSize] = useState({ w: 0, h: 0 });
@@ -29,18 +32,18 @@ export default function Chart({ kind }) {
 
   const padT = 6, padB = 8, usable = h - padT - padB, dx = w / (HISTORY - 2);
   spacing.current = dx;
-  const scale = max || Math.max(...data.flat(), 64 * 1024) * 1.25;
+  const scale = max || Math.max(...data.flat(), floor) * 1.25;
 
   // Slide the lines left by one step whenever a new reading arrives
   useLayoutEffect(() => {
-    if (prev.current && prev.current !== data && series.current && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+    if (prev.current && prev.current !== lead && series.current && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
       series.current.animate(
         [{ transform: `translateX(${spacing.current}px)` }, { transform: "translateX(0)" }],
         { duration: 1000, easing: "linear" }
       );
     }
-    prev.current = data;
-  }, [data]);
+    prev.current = lead;
+  }, [lead]);
 
   return (
     <div className="chart" ref={box}>
@@ -57,7 +60,7 @@ export default function Chart({ kind }) {
               const pts = d.map((v, j) => [w - (HISTORY - 1 - j) * dx, h - padB - clamp(v / scale) * usable]);
               const line = bezier(pts);
               return (
-                <g key={i} style={{ opacity: i ? 0.55 : 1 }}>
+                <g key={keys[i]} style={{ opacity: i ? 0.55 : 1 }}>
                   <path className="f" d={`${line}L${w},${h}L${pts[0][0]},${h}Z`} />
                   <path className="l" d={line} />
                 </g>
