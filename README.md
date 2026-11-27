@@ -13,14 +13,14 @@ Volt is a desktop system monitoring application designed to make tracking your P
 Monitor your hardware in real time, explore system statistics, and keep an eye on the resources powering your machine — all from one centralized dashboard.
 
 <p align="center">
-  <img width="1097" alt="Volt Dashboard" src="https://github.com/user-attachments/assets/73f74f16-8ff8-4d77-91f1-02b8c22417e2" />
+<img width="1079" height="654" alt="image" src="https://github.com/user-attachments/assets/2b1ae2cd-2e58-441e-b460-99e283c5de3b" />
   <br />
   <em>Volt's real-time monitoring dashboard</em>
 </p>
 
 <p align="center">
-<img width="1079" height="654" alt="image" src="https://github.com/user-attachments/assets/a6c6a3cd-c5e2-4570-b6b5-c193177921ab" />
-  <br />
+  <img width="1920" height="1080" alt="Untitled-1" src="https://github.com/user-attachments/assets/b9e17f1f-cc4b-461a-8c9e-66b7f922c9b2" />
+<br />
   <em>Customize Volt however you desire :D </em>
 </p>
 
